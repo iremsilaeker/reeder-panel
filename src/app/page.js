@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { loginAPI } from "../lib/api";
-import { toast } from "sonner"; // 1. TOAST IMPORT EDILDI
+import { toast } from "sonner"; 
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -15,7 +15,7 @@ export default function LoginPage() {
   const handleLogin = async (e) => {
     e.preventDefault();
     
-    // 2. MANUEL KONTROL EKLENDİ
+    // MANUEL KONTROL EKLENDİ
     if (!username || !password) {
       toast.error("Lütfen kullanıcı adı ve şifre alanlarını doldurun.");
       return;
@@ -32,8 +32,12 @@ export default function LoginPage() {
         router.push("/panel");
       }
     } catch (err) {
-      // 3. HATA DURUMU TOAST İLE GÖSTERİLDİ
-      toast.error(err.message || "Kullanıcı adı veya şifre hatalı.");
+      // HATA DURUMU KONTROLÜ 
+      if (err.response && err.response.status === 401) {
+        toast.error("Kullanıcı adı veya şifre hatalı.");
+      } else {
+        toast.error("Bağlantı hatası oluştu, lütfen tekrar deneyin.");
+      }
     } finally {
       setLoading(false);
     }
@@ -47,9 +51,7 @@ export default function LoginPage() {
           <p className="text-gray-500 mt-2 text-sm font-medium">Stok Yönetim Paneli</p>
         </div>
 
-        {/* ESKİ KIRMIZI HATA KUTUSU (error state'i) BURADAN KALDIRILDI */}
-
-        <form onSubmit={handleLogin} className="space-y-6" noValidate> {/* noValidate EKLENDİ */}
+        <form onSubmit={handleLogin} className="space-y-6" noValidate>
           <div>
             <label className="block text-sm font-bold text-gray-700 mb-1.5">Kullanıcı Adı</label>
             <input
