@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchItemsAPI, fetchClassesAPI, fetchWarehousesAPI, createItemAPI, updateItemQtyAPI } from "../../lib/api";
 import StatusBadge from "../../components/StatusBadge";
 import CustomDropdown from "../../components/CustomDropdown";
+import { toast } from "sonner";
 
 export default function PanelPage() {
   const router = useRouter();
@@ -88,14 +89,13 @@ export default function PanelPage() {
         warehouse_id: parseInt(newItem.warehouse_id)
       });
       setIsAddModalOpen(false);
-      
-      // 🔥 SENIOR DOKUNUŞU: Vercel'e "bendeki items önbelleği artık bayatladı, git yenisini çek" talimatı veriyoruz
+      toast.success("Ürün başarıyla eklendi!");
       queryClient.invalidateQueries({ queryKey: ["items"] });
     } catch (err) {
       if (err.response && (err.response.status === 400 || err.response.status === 409 || err.response.status === 422)) {
-        alert("Bu koda sahip başka bir ürün zaten var! Lütfen benzersiz bir Ürün Kodu giriniz.");
+        toast.error("Bu koda sahip başka bir ürün zaten var!");
       } else {
-        alert("Ürün eklenirken bir hata oluştu.");
+        toast.error("Ürün eklenirken bir hata oluştu.");
       }
     }
   };
@@ -105,11 +105,10 @@ export default function PanelPage() {
     try {
       await updateItemQtyAPI(id, newQty);
       setUpdateQtyId(null);
-      
-      // 🔥 Önbelleği tazeleyerek tablonun anında güncellenmesini sağlıyoruz
+      toast.success("Adet başarıyla güncellendi.");
       queryClient.invalidateQueries({ queryKey: ["items"] });
     } catch (err) {
-      alert("Güncellenemedi.");
+      toast.error("Güncelleme başarısız oldu.");
       setUpdateQtyId(null);
     }
   };
