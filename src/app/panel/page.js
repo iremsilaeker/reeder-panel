@@ -167,7 +167,6 @@ export default function PanelPage() {
   return (
     <div className="min-h-screen bg-gray-50/50 p-6 md:p-10 relative font-sans text-gray-800">
       {/* MODAL (YENİ ÜRÜN EKLE) */}
-{/* MODAL (YENİ ÜRÜN EKLE) */}
       {isAddModalOpen && (
         <div 
           className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm flex justify-center items-center z-50 transition-opacity"
@@ -353,12 +352,12 @@ export default function PanelPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-emerald-50/50 border-b border-gray-200 text-xs uppercase tracking-wider text-emerald-800 font-extrabold">
-                <th className="p-5">Kod</th>
-                <th className="p-5">Ad</th>
-                <th className="p-5">Tür</th>
-                <th className="p-5">Depo</th>
-                <th className="p-5">Durum</th>
-                <th className="p-5">Adet İşlemleri</th>
+                <th className="p-5 whitespace-nowrap">Kod</th>
+                <th className="p-5 min-w-[200px]">Ad</th>
+                <th className="p-5 whitespace-nowrap">Tür</th>
+                <th className="p-5 min-w-[150px]">Depo</th>
+                <th className="p-5 whitespace-nowrap">Durum</th>
+                <th className="p-5 whitespace-nowrap">Adet İşlemleri</th>
               </tr>
             </thead>
             <tbody className="text-gray-600 divide-y divide-gray-100">
@@ -387,7 +386,7 @@ export default function PanelPage() {
                     <td className="p-5 text-sm font-medium text-gray-700">{item.display_name}</td>
                     <td className="p-5 text-sm">{item.item_class?.name || "-"}</td>
                     <td className="p-5 text-sm text-gray-500">{item.warehouse?.name || "-"}</td>
-                    <td className="p-5 text-sm"><span className={`px-3 py-1 rounded-full text-xs font-bold border ${getStatusBadge(item.status)}`}>{item.status}</span></td>
+                    <td className="p-5 text-sm"><span className={`whitespace-nowrap px-3 py-1 rounded-full text-xs font-bold border ${getStatusBadge(item.status)}`}>{item.status}</span></td>
                     <td className="p-5 text-sm flex items-center gap-3">
                       {updateQtyId === item.id ? (
                         <div className="flex items-center gap-2">
@@ -407,11 +406,25 @@ export default function PanelPage() {
         </div>
       </div>
 
-      {/* SAYFALAMA */}
-      <div className="flex justify-between items-center mt-8 px-2">
-        <button disabled={page === 1} onClick={() => setPage((p) => p - 1)} className="px-5 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-700 hover:bg-emerald-50 hover:border-emerald-300 disabled:opacity-40 disabled:hover:bg-white shadow-sm transition-all active:scale-95">← Önceki</button>
-        <span className="text-sm font-bold text-gray-500 bg-white px-4 py-2 rounded-xl border border-gray-100 shadow-sm">Sayfa <span className="text-gray-900">{page}</span> / {totalPages}</span>
-        <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="px-5 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-700 hover:bg-emerald-50 hover:border-emerald-300 disabled:opacity-40 disabled:hover:bg-white shadow-sm transition-all active:scale-95">Sonraki →</button>
+{/* SAYFALAMA */}
+      <div className="flex justify-between items-center mt-8 gap-2">
+        <button 
+          disabled={page === 1} 
+          onClick={() => setPage((p) => p - 1)} 
+          className="px-3 md:px-5 py-2 md:py-2.5 bg-white border border-gray-200 rounded-xl text-xs md:text-sm font-bold text-gray-700 hover:bg-emerald-50 hover:border-emerald-300 disabled:opacity-40 disabled:hover:bg-white shadow-sm transition-all active:scale-95"
+        >
+          ← Önceki
+        </button>
+        <span className="text-xs md:text-sm font-bold text-gray-500 bg-white px-3 md:px-4 py-2 rounded-xl border border-gray-100 shadow-sm whitespace-nowrap">
+          Sayfa <span className="text-gray-900">{page}</span> / {totalPages}
+        </span>
+        <button 
+          disabled={page >= totalPages} 
+          onClick={() => setPage((p) => p + 1)} 
+          className="px-3 md:px-5 py-2 md:py-2.5 bg-white border border-gray-200 rounded-xl text-xs md:text-sm font-bold text-gray-700 hover:bg-emerald-50 hover:border-emerald-300 disabled:opacity-40 disabled:hover:bg-white shadow-sm transition-all active:scale-95"
+        >
+          Sonraki →
+        </button>
       </div>
     </div>
   );
