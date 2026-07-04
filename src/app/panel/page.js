@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { fetchItemsAPI, fetchClassesAPI, fetchWarehousesAPI, createItemAPI, updateItemQtyAPI } from "../../lib/api";
+import StatusBadge from "../../components/StatusBadge";
+import CustomDropdown from "../../components/CustomDropdown";
 
 export default function PanelPage() {
   const router = useRouter();
 
-  // STATE'LER
+  // TEMEL STATE'LER
   const [items, setItems] = useState([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -16,25 +18,11 @@ export default function PanelPage() {
   const [searchInput, setSearchInput] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // DROPDOWN STATE'LERİ
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isStatusOpen, setIsStatusOpen] = useState(false);
-  const [isClassOpen, setIsClassOpen] = useState(false);
-  const [isWarehouseOpen, setIsWarehouseOpen] = useState(false);
-  const [classSearch, setClassSearch] = useState("");
-  const [warehouseSearch, setWarehouseSearch] = useState("");
-
-  // DROPDOWN REFERANSLARI (Dışarı tıklamayı yakalamak için)
-  const filterRef = useRef(null);
-  const statusRef = useRef(null);
-  const classRef = useRef(null);
-  const warehouseRef = useRef(null);
-
-  // DİNAMİK LİSTELER İÇİN STATE'LER
+  // DİNAMİK LİSTELER (Dropdown'lar için)
   const [classesList, setClassesList] = useState([]);
   const [warehousesList, setWarehousesList] = useState([]);
 
-  // EKSTRALAR İÇİN STATE'LER
+  // YENİ ÜRÜN MODALI STATE'LERİ
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newItem, setNewItem] = useState({
     item_code: "",
@@ -44,21 +32,23 @@ export default function PanelPage() {
     class_id: "",
     warehouse_id: ""
   });
+
+  // GÜNCELLEME STATE'LERİ
   const [updateQtyId, setUpdateQtyId] = useState(null);
   const [newQty, setNewQty] = useState("");
 
-  // DIŞARI TIKLAMAYI DİNLEYEN YENİ EFFECT
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (filterRef.current && !filterRef.current.contains(event.target)) setIsDropdownOpen(false);
-      if (statusRef.current && !statusRef.current.contains(event.target)) setIsStatusOpen(false);
-      if (classRef.current && !classRef.current.contains(event.target)) setIsClassOpen(false);
-      if (warehouseRef.current && !warehouseRef.current.contains(event.target)) setIsWarehouseOpen(false);
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  // DURUM SEÇENEKLERİ (Statik)
+  const statusOptions = [
+    { id: "Good", name: "Good" },
+    { id: "NG", name: "NG" },
+    { id: "RMA NG", name: "RMA NG" },
+    { id: "Satış Depo", name: "Satış Depo" },
+    { id: "Teşhir Depo", name: "Teşhir Depo" },
+    { id: "Açık Kutu Depo", name: "Açık Kutu Depo" },
+    { id: "YARIMAMUL", name: "YARIMAMUL" }
+  ];
 
+  // VERİ ÇEKME FONKSİYONLARI
   const loadItems = async () => {
     setLoading(true);
     try {
@@ -72,8 +62,8 @@ export default function PanelPage() {
     } catch (err) {
       console.log("Hata:", err.message);
       if (err.message === "Yetkisiz erişim.") {
-          localStorage.removeItem("token");
-          router.push("/");
+        localStorage.removeItem("token");
+        router.push("/");
       }
     } finally {
       setLoading(false);
@@ -92,49 +82,42 @@ export default function PanelPage() {
     }
   };
 
-  // DEBOUNCE
+  // DEBOUNCE (Arama için)
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
       setSearchQuery(searchInput);
       setPage(1); 
     }, 500);
-
     return () => clearTimeout(delayDebounceFn);
   }, [searchInput]);
 
-  // DATA FETCHING
+  // EFFECT'LER
   useEffect(() => {
     loadItems();
     loadOptions(); 
   }, [page, statusFilter, searchQuery]);
 
-  // YENİ ÜRÜN EKLEME
+  // İŞLEMLER
   const handleAddItem = async (e) => {
     e.preventDefault();
     try {
       await createItemAPI({ 
-        item_code: newItem.item_code,
-        display_name: newItem.display_name,
-        status: newItem.status,
-        available_qty: newItem.available_qty,
+        ...newItem,
         on_hand_qty: newItem.available_qty,
         class_id: parseInt(newItem.class_id),
         warehouse_id: parseInt(newItem.warehouse_id)
       });
-      
       setIsAddModalOpen(false);
       loadItems();
-      
     } catch (err) {
-        if (err.status === 400 || err.status === 409 || err.status === 422) {
-            alert("Bu koda sahip başka bir ürün zaten var! Lütfen farklı ve benzersiz bir Ürün Kodu giriniz.");
-        } else {
-            alert("Ürün eklenirken bir hata oluştu.");
-        }
+      if (err.response && (err.response.status === 400 || err.response.status === 409 || err.response.status === 422)) {
+        alert("Bu koda sahip başka bir ürün zaten var! Lütfen benzersiz bir Ürün Kodu giriniz.");
+      } else {
+        alert("Ürün eklenirken bir hata oluştu.");
+      }
     }
   };
 
-  // ADET GÜNCELLEME
   const handleUpdateQty = async (id) => {
     try {
       await updateItemQtyAPI(id, newQty);
@@ -151,22 +134,10 @@ export default function PanelPage() {
     router.push("/");
   };
 
-  // UI İÇİN DİNAMİK DURUM RENKLERİ (REEDER KONSEPTİ)
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case "Good": return "bg-emerald-100 text-emerald-700 border-emerald-200";
-      case "NG": case "RMA NG": return "bg-red-100 text-red-700 border-red-200";
-      case "Satış Depo": return "bg-blue-100 text-blue-700 border-blue-200";
-      case "Teşhir Depo": return "bg-purple-100 text-purple-700 border-purple-200";
-      case "Açık Kutu Depo": return "bg-amber-100 text-amber-700 border-amber-200";
-      case "YARIMAMUL": return "bg-orange-100 text-orange-700 border-orange-200";
-      default: return "bg-gray-100 text-gray-700 border-gray-200";
-    }
-  };
-
   return (
     <div className="min-h-screen bg-gray-50/50 p-6 md:p-10 relative font-sans text-gray-800">
-      {/* MODAL (YENİ ÜRÜN EKLE) */}
+      
+      {/* YENİ ÜRÜN MODALI */}
       {isAddModalOpen && (
         <div 
           className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm flex justify-center items-center z-50 transition-opacity"
@@ -181,112 +152,42 @@ export default function PanelPage() {
             <form onSubmit={handleAddItem} className="space-y-4 flex-1 flex flex-col">
               <input
                 type="text" placeholder="Ürün Kodu (Örn: RND-TEST-01)" required value={newItem.item_code}
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 transition-shadow bg-gray-50 focus:bg-white text-sm outline-none"
-                onChange={(e) => {
-                  const formattedValue = e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-                  setNewItem({ ...newItem, item_code: formattedValue });
-                }}
+                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:bg-white text-sm outline-none"
+                onChange={(e) => setNewItem({ ...newItem, item_code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })}
               />
               <input
                 type="text" placeholder="Ürün Adı" required
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 transition-shadow bg-gray-50 focus:bg-white text-sm outline-none"
+                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:bg-white text-sm outline-none"
                 onChange={(e) => setNewItem({ ...newItem, display_name: e.target.value })}
               />
               
-              {/* STATUS (DURUM) DROPDOWN */}
-              <div className="relative" ref={statusRef}>
-                <button
-                  type="button"
-                  onClick={() => { setIsStatusOpen(!isStatusOpen); setIsClassOpen(false); setIsWarehouseOpen(false); }}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 transition-shadow bg-gray-50 focus:bg-white text-sm flex justify-between items-center text-gray-700 outline-none"
-                >
-                  <span className="truncate">{newItem.status || "Durum Seçiniz"}</span>
-                  <svg className={`h-4 w-4 text-emerald-600 transition-transform ${isStatusOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                </button>
-                {isStatusOpen && (
-                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-100 rounded-xl shadow-lg overflow-hidden text-sm max-h-40 overflow-y-auto custom-scrollbar">
-                    {["Good", "NG", "RMA NG", "Satış Depo", "Teşhir Depo", "Açık Kutu Depo", "YARIMAMUL"].map(s => (
-                      <button key={s} type="button" className="w-full text-left px-4 py-2 hover:bg-emerald-50 text-gray-700" onClick={() => { setNewItem({ ...newItem, status: s }); setIsStatusOpen(false); }}>{s}</button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {/* MODAL İÇİ DROPDOWN'LAR (YENİ BİLEŞEN KULLANILIYOR) */}
+              <CustomDropdown 
+                label="Durum Seçiniz" 
+                options={statusOptions} 
+                value={newItem.status} 
+                onChange={(val) => setNewItem({ ...newItem, status: val })} 
+              />
+              
+              <CustomDropdown 
+                label="Tür Seçiniz..." 
+                options={classesList} 
+                value={newItem.class_id} 
+                searchable={true}
+                onChange={(val) => setNewItem({ ...newItem, class_id: val })} 
+              />
 
-              {/* CLASS (TÜR) DROPDOWN - ARAMALI */}
-              <div className="relative" ref={classRef}>
-                <button
-                  type="button"
-                  onClick={() => { setIsClassOpen(!isClassOpen); setIsStatusOpen(false); setIsWarehouseOpen(false); setClassSearch(""); }}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 transition-shadow bg-gray-50 focus:bg-white text-sm flex justify-between items-center text-gray-700 outline-none"
-                >
-                  <span className="truncate">{classesList.find(c => c.id == newItem.class_id)?.name || "Tür Seçiniz..."}</span>
-                  <svg className={`h-4 w-4 text-emerald-600 transition-transform ${isClassOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                </button>
-                {isClassOpen && (
-                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-100 rounded-xl shadow-lg overflow-hidden text-sm flex flex-col">
-                    <div className="p-2 border-b border-gray-100 bg-gray-50">
-                      <input
-                        type="text"
-                        placeholder="Tür ara..."
-                        className="w-full px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:border-emerald-500 text-sm"
-                        value={classSearch}
-                        onChange={(e) => setClassSearch(e.target.value)}
-                        autoFocus
-                      />
-                    </div>
-                    <div className="max-h-40 overflow-y-auto custom-scrollbar">
-                      {classesList
-                        .filter(cls => cls.name.toLowerCase().includes(classSearch.toLowerCase()))
-                        .map(cls => (
-                          <button key={cls.id} type="button" className="w-full text-left px-4 py-2 hover:bg-emerald-50 text-gray-700" onClick={() => { setNewItem({ ...newItem, class_id: cls.id }); setIsClassOpen(false); setClassSearch(""); }}>{cls.name}</button>
-                      ))}
-                      {classesList.filter(cls => cls.name.toLowerCase().includes(classSearch.toLowerCase())).length === 0 && (
-                        <div className="px-4 py-3 text-gray-400 text-center italic">Sonuç bulunamadı</div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* WAREHOUSE (DEPO) DROPDOWN - ARAMALI */}
-              <div className="relative" ref={warehouseRef}>
-                <button
-                  type="button"
-                  onClick={() => { setIsWarehouseOpen(!isWarehouseOpen); setIsStatusOpen(false); setIsClassOpen(false); setWarehouseSearch(""); }}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 transition-shadow bg-gray-50 focus:bg-white text-sm flex justify-between items-center text-gray-700 outline-none"
-                >
-                  <span className="truncate">{warehousesList.find(w => w.id == newItem.warehouse_id)?.name || "Depo Seçiniz..."}</span>
-                  <svg className={`h-4 w-4 text-emerald-600 transition-transform ${isWarehouseOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                </button>
-                {isWarehouseOpen && (
-                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-100 rounded-xl shadow-lg overflow-hidden text-sm flex flex-col">
-                    <div className="p-2 border-b border-gray-100 bg-gray-50">
-                      <input
-                        type="text"
-                        placeholder="Depo ara..."
-                        className="w-full px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:border-emerald-500 text-sm"
-                        value={warehouseSearch}
-                        onChange={(e) => setWarehouseSearch(e.target.value)}
-                        autoFocus
-                      />
-                    </div>
-                    <div className="max-h-40 overflow-y-auto custom-scrollbar">
-                      {warehousesList
-                        .filter(wh => wh.name.toLowerCase().includes(warehouseSearch.toLowerCase()))
-                        .map(wh => (
-                          <button key={wh.id} type="button" className="w-full text-left px-4 py-2 hover:bg-emerald-50 text-gray-700" onClick={() => { setNewItem({ ...newItem, warehouse_id: wh.id }); setIsWarehouseOpen(false); setWarehouseSearch(""); }}>{wh.name}</button>
-                      ))}
-                      {warehousesList.filter(wh => wh.name.toLowerCase().includes(warehouseSearch.toLowerCase())).length === 0 && (
-                        <div className="px-4 py-3 text-gray-400 text-center italic">Sonuç bulunamadı</div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <CustomDropdown 
+                label="Depo Seçiniz..." 
+                options={warehousesList} 
+                value={newItem.warehouse_id} 
+                searchable={true}
+                onChange={(val) => setNewItem({ ...newItem, warehouse_id: val })} 
+              />
 
               <input
                 type="number" placeholder="Adet" required min="0"
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 transition-shadow bg-gray-50 focus:bg-white text-sm outline-none"
+                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:bg-white text-sm outline-none"
                 onChange={(e) => setNewItem({...newItem, available_qty: parseInt(e.target.value)})}
               />
               
@@ -320,29 +221,14 @@ export default function PanelPage() {
           <input type="text" placeholder="Ürün kodu veya adı ara..." className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none shadow-sm font-medium text-sm" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
         </div>
 
-        {/* MODERN DROPDOWN (FİLTRE) */}
-        <div className="relative min-w-[180px]" ref={filterRef}>
-          <button
-            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-xl shadow-sm font-bold text-gray-700 flex justify-between items-center hover:border-emerald-300 text-sm outline-none"
-          >
-            <span className="truncate">{statusFilter || "Tüm Durumlar"}</span>
-            <svg className={`h-4 w-4 text-emerald-600 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-          </button>
-
-          {isDropdownOpen && (
-            <div className="absolute z-50 w-full mt-1 bg-white border border-gray-100 rounded-xl shadow-lg overflow-hidden text-sm custom-scrollbar max-h-60 overflow-y-auto">
-              {["", "Good", "NG", "RMA NG", "Satış Depo", "Teşhir Depo", "Açık Kutu Depo", "YARIMAMUL"].map((s) => (
-                <button
-                  key={s}
-                  className="w-full text-left px-4 py-2 hover:bg-emerald-50 text-gray-700 font-medium"
-                  onClick={() => { setStatusFilter(s); setPage(1); setIsDropdownOpen(false); }}
-                >
-                  {s || "Tüm Durumlar"}
-                </button>
-              ))}
-            </div>
-          )}
+        {/* ANA SAYFA DURUM FİLTRESİ (YENİ BİLEŞEN) */}
+        <div className="w-full md:w-48">
+           <CustomDropdown 
+              label="Tüm Durumlar" 
+              options={[{id: "", name: "Tüm Durumlar"}, ...statusOptions]} 
+              value={statusFilter} 
+              onChange={(val) => { setStatusFilter(val); setPage(1); }} 
+           />
         </div>
       </div>
 
@@ -386,7 +272,9 @@ export default function PanelPage() {
                     <td className="p-5 text-sm font-medium text-gray-700">{item.display_name}</td>
                     <td className="p-5 text-sm">{item.item_class?.name || "-"}</td>
                     <td className="p-5 text-sm text-gray-500">{item.warehouse?.name || "-"}</td>
-                    <td className="p-5 text-sm"><span className={`whitespace-nowrap px-3 py-1 rounded-full text-xs font-bold border ${getStatusBadge(item.status)}`}>{item.status}</span></td>
+                    <td className="p-5 text-sm">
+                      <StatusBadge status={item.status} /> 
+                    </td>
                     <td className="p-5 text-sm flex items-center gap-3">
                       {updateQtyId === item.id ? (
                         <div className="flex items-center gap-2">
@@ -406,7 +294,7 @@ export default function PanelPage() {
         </div>
       </div>
 
-{/* SAYFALAMA */}
+      {/* SAYFALAMA */}
       <div className="flex justify-between items-center mt-8 gap-2">
         <button 
           disabled={page === 1} 
