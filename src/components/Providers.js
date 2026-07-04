@@ -5,12 +5,11 @@ import { useState } from "react";
 import { Toaster } from "sonner";
 
 export default function Providers({ children }) {
-  // Her istekte sıfırdan oluşturulmaması için useState ile sarmalıyoruz
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false, 
-        staleTime: 1000 * 60 * 5, // Veriler 5 dakika boyunca "taze" kabul edilsin
+        staleTime: 1000 * 60 * 5, 
       },
     },
   }));

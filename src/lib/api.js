@@ -29,7 +29,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// UI İçin Durum Renkleri (Artık merkezde duruyor)
+// UI İçin Durum Renkleri 
 export const getStatusBadgeStyles = (status) => {
   const styles = {
     "Good": "bg-emerald-100 text-emerald-700 border-emerald-200",

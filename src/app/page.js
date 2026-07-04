@@ -3,18 +3,24 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { loginAPI } from "../lib/api";
+import { toast } from "sonner"; // 1. TOAST IMPORT EDILDI
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setError("");
+    
+    // 2. MANUEL KONTROL EKLENDİ
+    if (!username || !password) {
+      toast.error("Lütfen kullanıcı adı ve şifre alanlarını doldurun.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -22,10 +28,12 @@ export default function LoginPage() {
       
       if (data.access_token) {
         localStorage.setItem("token", data.access_token);
+        toast.success("Giriş başarılı, yönlendiriliyorsunuz..."); // BAŞARI BİLDİRİMİ
         router.push("/panel");
       }
     } catch (err) {
-      setError(err.message || "Bağlantı hatası.");
+      // 3. HATA DURUMU TOAST İLE GÖSTERİLDİ
+      toast.error(err.message || "Kullanıcı adı veya şifre hatalı.");
     } finally {
       setLoading(false);
     }
@@ -39,13 +47,9 @@ export default function LoginPage() {
           <p className="text-gray-500 mt-2 text-sm font-medium">Stok Yönetim Paneli</p>
         </div>
 
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r-lg">
-            {error}
-          </div>
-        )}
+        {/* ESKİ KIRMIZI HATA KUTUSU (error state'i) BURADAN KALDIRILDI */}
 
-        <form onSubmit={handleLogin} className="space-y-6">
+        <form onSubmit={handleLogin} className="space-y-6" noValidate> {/* noValidate EKLENDİ */}
           <div>
             <label className="block text-sm font-bold text-gray-700 mb-1.5">Kullanıcı Adı</label>
             <input

@@ -10,9 +10,9 @@ import { toast } from "sonner";
 
 export default function PanelPage() {
   const router = useRouter();
-  const queryClient = useQueryClient(); // Önbelleği (cache) yönetmek için çağırıyoruz
+  const queryClient = useQueryClient();
 
-  // LOCAL STATE'LER (Sadece UI ve Arama kontrolü için)
+  // LOCAL STATE'LER
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -24,7 +24,7 @@ export default function PanelPage() {
     item_code: "",
     display_name: "",
     status: "Good",
-    available_qty: 0,
+    available_qty: "",
     class_id: "",
     warehouse_id: ""
   });
@@ -41,7 +41,7 @@ export default function PanelPage() {
     { id: "YARIMAMUL", name: "YARIMAMUL" }
   ];
 
-  // ARAMA DEBOUNCE (Local state'i izler, queryKey'i tetikler)
+  // ARAMA DEBOUNCE
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
       setSearchQuery(searchInput);
@@ -50,18 +50,18 @@ export default function PanelPage() {
     return () => clearTimeout(delayDebounceFn);
   }, [searchInput]);
 
-  // Auth Kontrolü (Token yoksa ana sayfaya fırlat)
+  // Auth Kontrolü
   useEffect(() => {
     if (typeof window !== "undefined" && !localStorage.getItem("token")) {
       router.push("/");
     }
   }, [router]);
 
-  // 🚀 REACT QUERY: STOK VERİLERİNİ ÇEKME VE ÖNBELLEKLEME
+  // REACT QUERY: STOK VERİLERİ
   const { data, isLoading } = useQuery({
-    queryKey: ["items", page, statusFilter, searchQuery], // Bu değişkenlerden biri değiştiğinde otomatik tetiklenir
+    queryKey: ["items", page, statusFilter, searchQuery],
     queryFn: () => fetchItemsAPI(page, statusFilter, searchQuery),
-    retry: false, // Yetki hatası varsa defalarca denemesin
+    retry: false,
     onError: (err) => {
       if (err.response?.status === 401) {
         localStorage.removeItem("token");
@@ -70,17 +70,26 @@ export default function PanelPage() {
     }
   });
 
-  // 🚀 REACT QUERY: TÜR VE DEPO LİSTELERİNİ ÇEKME (Sadece 1 kere çekilir, cache'lenir)
+  // REACT QUERY: TÜR VE DEPO LİSTELERİ
   const { data: classesList = [] } = useQuery({ queryKey: ["classes"], queryFn: fetchClassesAPI });
   const { data: warehousesList = [] } = useQuery({ queryKey: ["warehouses"], queryFn: fetchWarehousesAPI });
 
-  // Hesaplanan Değerler
   const items = data?.items || [];
   const totalPages = data?.pages || 1;
 
   // YENİ ÜRÜN EKLEME
   const handleAddItem = async (e) => {
     e.preventDefault();
+
+    if (
+      !newItem.item_code || !newItem.display_name || !newItem.class_id || 
+      !newItem.warehouse_id || newItem.available_qty === "" || 
+      Number.isNaN(newItem.available_qty) || newItem.available_qty < 0
+    ) {
+      toast.error("Lütfen tüm alanları doldurun ve geçerli bir adet girin.");
+      return;
+    }
+    
     try {
       await createItemAPI({ 
         ...newItem,
@@ -89,6 +98,16 @@ export default function PanelPage() {
         warehouse_id: parseInt(newItem.warehouse_id)
       });
       setIsAddModalOpen(false);
+      
+      setNewItem({
+        item_code: "",
+        display_name: "",
+        status: "Good",
+        available_qty: "",
+        class_id: "",
+        warehouse_id: ""
+      });
+
       toast.success("Ürün başarıyla eklendi!");
       queryClient.invalidateQueries({ queryKey: ["items"] });
     } catch (err) {
@@ -127,14 +146,16 @@ export default function PanelPage() {
           <div className="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-100 overflow-visible relative min-h-[620px] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <h2 className="text-2xl font-extrabold text-gray-900 mb-6">Yeni Ürün Ekle</h2>
             
-            <form onSubmit={handleAddItem} className="space-y-4 flex-1 flex flex-col">
+            <form onSubmit={handleAddItem} 
+            noValidate
+            className="space-y-4 flex-1 flex flex-col">
               <input
                 type="text" placeholder="Ürün Kodu (Örn: RND-TEST-01)" required value={newItem.item_code}
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:bg-white text-sm outline-none"
                 onChange={(e) => setNewItem({ ...newItem, item_code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })}
               />
               <input
-                type="text" placeholder="Ürün Adı" required
+                type="text" placeholder="Ürün Adı" required value={newItem.display_name}
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:bg-white text-sm outline-none"
                 onChange={(e) => setNewItem({ ...newItem, display_name: e.target.value })}
               />
@@ -143,10 +164,15 @@ export default function PanelPage() {
               <CustomDropdown label="Tür Seçiniz..." options={classesList} value={newItem.class_id} searchable={true} onChange={(val) => setNewItem({ ...newItem, class_id: val })} />
               <CustomDropdown label="Depo Seçiniz..." options={warehousesList} value={newItem.warehouse_id} searchable={true} onChange={(val) => setNewItem({ ...newItem, warehouse_id: val })} />
 
+              {/* GÜNCELLENEN INPUT ALANI */}
               <input
-                type="number" placeholder="Adet" required min="0"
+                type="number" 
+                placeholder="Adet" 
+                required 
+                min="0"
+                value={newItem.available_qty}
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:bg-white text-sm outline-none"
-                onChange={(e) => setNewItem({...newItem, available_qty: parseInt(e.target.value)})}
+                onChange={(e) => setNewItem({...newItem, available_qty: e.target.value === "" ? "" : parseInt(e.target.value, 10)})}
               />
               
               <div className="flex justify-end gap-3 mt-auto pt-4 border-t border-gray-100">
@@ -199,15 +225,17 @@ export default function PanelPage() {
             </thead>
             <tbody className="text-gray-600 divide-y divide-gray-100">
               {isLoading ? (
-                <tr>
-                  <td colSpan="6" className="p-10 text-center">
-                    <div className="flex flex-col items-center justify-center gap-3">
-                      <div className="w-8 h-8 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin"></div>
-                      <span className="font-semibold text-emerald-700">React Query ile önbellekten yükleniyor...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
+                Array.from({ length: 5 }).map((_, index) => (
+                  <tr key={index} className="animate-pulse border-b border-gray-100">
+                    <td className="p-5"><div className="h-4 bg-gray-200 rounded w-20"></div></td>
+                    <td className="p-5"><div className="h-4 bg-gray-200 rounded w-48 md:w-64"></div></td>
+                    <td className="p-5"><div className="h-4 bg-gray-200 rounded w-24"></div></td>
+                    <td className="p-5"><div className="h-4 bg-gray-200 rounded w-32"></div></td>
+                    <td className="p-5"><div className="h-4 bg-gray-200 rounded-full w-20"></div></td>
+                    <td className="p-5"><div className="h-4 bg-gray-200 rounded w-16"></div></td>
+                  </tr>
+                ))
+                 ) : items.length === 0 ? (
                 <tr>
                   <td colSpan="6" className="p-12 text-center">
                     <div className="flex flex-col items-center justify-center text-gray-400">
@@ -228,8 +256,8 @@ export default function PanelPage() {
                       {updateQtyId === item.id ? (
                         <div className="flex items-center gap-2">
                           <input type="number" className="w-20 px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 font-bold" defaultValue={item.available_qty} onChange={(e) => setNewQty(e.target.value)} />
-                          <button onClick={() => handleUpdateQty(item.id)} className="p-1.5 bg-emerald-100 text-emerald-700 rounded-lg hover:bg-emerald-200 transition-colors" title="Kaydet"><svg xmlns="http://www.w3.org/2000/xl" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg></button>
-                          <button onClick={() => setUpdateQtyId(null)} className="p-1.5 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors" title="İptal"><svg xmlns="http://www.w3.org/2000/xl" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg></button>
+                          <button onClick={() => handleUpdateQty(item.id)} className="p-1.5 bg-emerald-100 text-emerald-700 rounded-lg hover:bg-emerald-200 transition-colors" title="Kaydet"><svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg></button>
+                          <button onClick={() => setUpdateQtyId(null)} className="p-1.5 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors" title="İptal"><svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg></button>
                         </div>
                       ) : (
                         <><span className="font-extrabold text-gray-900 w-10 text-lg">{item.available_qty}</span><button onClick={() => setUpdateQtyId(item.id)} className="text-emerald-600 font-bold text-sm hover:text-emerald-800 transition-colors opacity-0 group-hover:opacity-100 underline decoration-emerald-300 underline-offset-4">Güncelle</button></>

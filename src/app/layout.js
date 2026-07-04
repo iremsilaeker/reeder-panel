@@ -25,7 +25,6 @@ export default function RootLayout({ children }) {
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
-        {/* Tüm uygulamayı React Query yetenekleriyle sarmalıyoruz */}
         <Providers>
           {children}
         </Providers>
